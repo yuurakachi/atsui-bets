@@ -134,16 +134,18 @@ export async function saveResults(poolId: string, roundId: string, matches: Matc
 }
 
 /**
- * Marks a match of a round still waiting for results as not counting (postponed), or
- * undoes it. Scores the round if that was the last result missing.
+ * Sets a match's result by hand (home, draw, away, or "void" when it doesn't count), or
+ * clears it, for a round still waiting for results: the fallback when ESPN doesn't answer.
+ * Scores the round if that was the last result missing.
  */
-export async function setEventCounts(
+export async function setEventResult(
   poolId: string,
   roundId: string,
   eventId: string,
-  counts: boolean,
+  result: MatchResult | null,
 ): Promise<ActionResult> {
   if (!(await canManagePool(poolId))) return { ok: false, message: "No tienes permiso para esta quiniela." };
+  if (!RESULTS.has(result)) return { ok: false, message: "Resultado inválido." };
 
   const supabase = await createClient();
   const { data: round } = await supabase
@@ -157,23 +159,17 @@ export async function setEventCounts(
 
   const { data: updated, error } = await supabase
     .from("events")
-    .update({ result: counts ? null : "void" })
+    .update({ result })
     .eq("id", eventId)
     .eq("round_id", roundId)
     .select("id");
   if (error) return { ok: false, message: error.message };
   if (!updated.length) return { ok: false, message: "Partido no encontrado." };
 
-  const scored = counts ? false : await scoreRound(supabase, roundId);
+  const scored = result === null ? false : await scoreRound(supabase, roundId);
   revalidatePath(`/quinielas/${poolId}`, "layout");
-  return {
-    ok: true,
-    message: counts
-      ? "El partido vuelve a contar."
-      : scored
-        ? "Marcado como no cuenta. Era el último pendiente: jornada calificada."
-        : "Marcado como no cuenta.",
-  };
+  const saved = result === null ? "Resultado quitado." : result === "void" ? "Marcado como no cuenta." : "Resultado guardado.";
+  return { ok: true, message: scored ? `${saved} Era el último pendiente: jornada calificada.` : saved };
 }
 
 /** The server couldn't reach Jolpica: the admin's browser fetches it and calls again with the data. */

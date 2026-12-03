@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { LIGA_MX_MATCHES_PER_MATCHDAY, type MatchResult, type Sport } from "@/domain";
 import { fetchMatch, fetchMatches, fetchMatchesOn, fetchNflWeek, type EspnMatch } from "@/lib/espn";
-import { createRound, saveResults, setEventCounts, type ActionResult } from "./actions";
+import { createRound, saveResults, setEventResult, type ActionResult } from "./actions";
 
 
 interface PostponedMatch {
@@ -218,6 +218,13 @@ export function RoundLoader(props: {
   );
 }
 
+const MANUAL_RESULTS: [MatchResult, string][] = [
+  ["home", "Local"],
+  ["draw", "Empate"],
+  ["away", "Visita"],
+  ["void", "No cuenta"],
+];
+
 export function ResultsUpdater(props: {
   poolId: string;
   sport: Sport;
@@ -232,9 +239,10 @@ export function ResultsUpdater(props: {
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
 
-  const setCounts = (eventId: string, counts: boolean) =>
+  // Tapping the result a match already has clears it.
+  const choose = (eventId: string, current: MatchResult | null, value: MatchResult) =>
     startTransition(async () => {
-      setResult(await setEventCounts(props.poolId, props.roundId, eventId, counts));
+      setResult(await setEventResult(props.poolId, props.roundId, eventId, current === value ? null : value));
     });
 
   const update = () =>
@@ -257,27 +265,37 @@ export function ResultsUpdater(props: {
         </button>
       </div>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-2 text-sm text-muted underline hover:text-foreground">
-        {open ? "Ocultar partidos" : "¿Pospusieron un partido?"}
+        {open ? "Ocultar partidos" : "Capturar resultados a mano"}
       </button>
       {open && (
-        <ul className="mt-2 space-y-1.5 text-sm">
-          {props.events.map((e) => (
-            <li key={e.id} className="flex items-center justify-between gap-2">
-              <span className={e.result === "void" ? "text-muted line-through" : ""}>{e.label}</span>
-              {e.result === "void" ? (
-                <button type="button" onClick={() => setCounts(e.id, true)} disabled={pending} className="shrink-0 rounded-lg border border-border px-2 py-1 text-xs transition hover:border-accent disabled:opacity-60">
-                  Sí cuenta
-                </button>
-              ) : e.result ? (
-                <span className="shrink-0 text-xs text-muted">Terminado</span>
-              ) : (
-                <button type="button" onClick={() => setCounts(e.id, false)} disabled={pending} className="shrink-0 rounded-lg border border-border px-2 py-1 text-xs transition hover:border-accent disabled:opacity-60">
-                  No cuenta
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="mt-1 text-xs text-muted">
+            Por si ESPN no responde, o si pospusieron un partido (No cuenta). Tocar otra vez el resultado lo quita.
+          </p>
+          <ul className="mt-2 space-y-3 text-sm">
+            {props.events.map((e) => (
+              <li key={e.id}>
+                <p className={e.result === "void" ? "text-muted line-through" : ""}>{e.label}</p>
+                <div className="mt-1 grid grid-cols-4 gap-1">
+                  {MANUAL_RESULTS.map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => choose(e.id, e.result, value)}
+                      disabled={pending}
+                      aria-pressed={e.result === value}
+                      className={`rounded-lg border px-1 py-1.5 text-xs transition disabled:opacity-60 ${
+                        e.result === value ? "border-accent bg-accent/15 font-semibold" : "border-border hover:border-accent"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <Message result={result} />
     </div>

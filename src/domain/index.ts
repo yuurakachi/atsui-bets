@@ -6,6 +6,7 @@ export * from "./deadlines";
 export * from "./settlement";
 export * from "./results";
 export * from "./matchdays";
+export * from "./kickoffs";
 export * from "./f1";
 export * from "./stats";
 export * from "./notifications";

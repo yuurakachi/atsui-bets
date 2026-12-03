@@ -67,6 +67,11 @@ All times are **America/Mexico_City**.
 | F1, Sprint weekend | Sprint and GP picks both lock **5 minutes before Sprint Qualifying** |
 | F1, regular weekend | GP picks lock **5 minutes before the third practice** |
 
+Liga MX and NFL kickoffs follow ESPN: when ESPN changes the kickoff of a match that hasn't
+locked yet (for instance a provisional time when the round was loaded), the match and its
+lock move with it. A match that already locked never moves, because everyone's picks for
+it are already shown.
+
 While the F1 calendar doesn't have that session's time yet, the lock is Friday 15:00 of
 the race weekend (Thursday 15:00 on Sprint weekends), and moves once the time is known.
 An F1 pool's admins can close a round's picks earlier, for instance once they have

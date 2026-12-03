@@ -44,6 +44,9 @@ last match should be over (kickoff plus the match duration) and that still miss 
 result, asks ESPN for the days with matches, saves the results with the secret key and
 scores the rounds that are complete. Most runs find nothing to do. A postponed match
 that ESPN doesn't mark keeps its round waiting until an admin marks it as not counting.
+Every 3 hours the same run also moves matches that haven't locked to ESPN's current
+kickoff (`src/lib/auto-kickoffs.ts`), since ESPN may list provisional times when a round
+is loaded. If ESPN doesn't answer, admins enter each result by hand in Administrar.
 The same run opens the next Liga MX matchday from 00:00 of the day after the last match
 of the current one (`src/lib/auto-rounds.ts`). ESPN doesn't label matches with their
 matchday, so it relies on the tournament's shape: the next nine matches in which each
