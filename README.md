@@ -68,6 +68,16 @@ npm test        # rules engine tests
 npm run lint
 ```
 
+## Working from the phone
+
+- Bug fixes can be made from Claude Code cloud sessions, at claude.ai/code or in the
+  Claude mobile app.
+- Every pull request gets a Vercel Preview deployment; open its URL on the phone to check
+  the change before merging.
+- Merging to `main` deploys to production.
+- Database migrations and anything that needs `SUPABASE_SECRET_KEY` are done from the
+  local machine, never from the cloud.
+
 ## Roadmap
 
 - [x] Game rules and architecture
