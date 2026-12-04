@@ -32,15 +32,45 @@ export function nextDefaultCutoff(instant: Date): Date {
 }
 
 /**
- * The default meeting for a round finished at `finishedAt` that hasn't been settled yet.
- * A meeting can be closed before its cutoff (the family met early), and then the round
- * goes to the next one.
+ * The month's default cutoff that a meeting's cutoff stands for. A meeting held early
+ * (Saturday Nov 28 instead of Dec 5) is still December's meeting.
  */
-export function openDefaultCutoff(finishedAt: Date, settledCutoffs: readonly Date[]): Date {
-  const settled = new Set(settledCutoffs.map((d) => d.getTime()));
+export function meetingMonthCutoff(cutoff: Date): Date {
+  return nextDefaultCutoff(new Date(cutoff.getTime() - 1));
+}
+
+/**
+ * The default meeting for a round finished at `finishedAt` that no period covers yet.
+ * A month that already has a meeting (`takenCutoffs`, even one held early) is skipped,
+ * and the round goes to the next one.
+ */
+export function openDefaultCutoff(finishedAt: Date, takenCutoffs: readonly Date[]): Date {
+  const taken = new Set(takenCutoffs.map((d) => meetingMonthCutoff(d).getTime()));
   let cutoff = nextDefaultCutoff(finishedAt);
-  while (settled.has(cutoff.getTime())) cutoff = nextDefaultCutoff(cutoff);
+  while (taken.has(cutoff.getTime())) cutoff = nextDefaultCutoff(cutoff);
   return cutoff;
+}
+
+/**
+ * The Saturdays (as cutoffs, 00:00) the family can pick for the meeting of the period
+ * whose cutoff is `periodCutoff`: after last month's default meeting, up to this one's.
+ */
+export function meetingOptions(periodCutoff: Date): Date[] {
+  const monthCutoff = meetingMonthCutoff(periodCutoff);
+  const { year, month } = localDateOf(monthCutoff);
+  const previous = month === 1 ? defaultCutoff(year - 1, 12) : defaultCutoff(year, month - 1);
+  const options: Date[] = [];
+  for (let day = localDateOf(monthCutoff); ; day = addDays(day, -7)) {
+    const cutoff = zonedTime(day, 0, 0);
+    if (cutoff.getTime() <= previous.getTime()) break;
+    options.unshift(cutoff);
+  }
+  return options;
+}
+
+/** Whether a round finished at `finishedAt` is settled at the meeting with cutoff `cutoff`. */
+export function finishedBeforeMeeting(finishedAt: Date, cutoff: Date): boolean {
+  return finishedAt.getTime() < cutoff.getTime();
 }
 
 export interface SettlementPeriod {
@@ -57,7 +87,7 @@ export function assignSettlementPeriod(
   periods: readonly SettlementPeriod[],
 ): SettlementPeriod | null {
   const sorted = [...periods].sort((a, b) => a.cutoffAt.getTime() - b.cutoffAt.getTime());
-  return sorted.find((p) => finishedAt.getTime() < p.cutoffAt.getTime()) ?? null;
+  return sorted.find((p) => finishedBeforeMeeting(finishedAt, p.cutoffAt)) ?? null;
 }
 
 export interface SettledRound {

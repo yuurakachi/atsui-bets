@@ -3,6 +3,8 @@ import {
   assignSettlementPeriod,
   buildStatement,
   defaultCutoff,
+  meetingMonthCutoff,
+  meetingOptions,
   nextDefaultCutoff,
   openDefaultCutoff,
   roundFinishedAt,
@@ -47,6 +49,44 @@ describe("openDefaultCutoff", () => {
   it("skips several settled meetings in a row", () => {
     const settled = [defaultCutoff(2026, 12), defaultCutoff(2027, 1)];
     expect(openDefaultCutoff(finishedAt, settled).toISOString()).toBe("2027-02-06T06:00:00.000Z");
+  });
+
+  it("skips a month whose meeting was held early", () => {
+    // December's meeting held on Saturday Nov 28; NFL Week 12 finished Mon Nov 30.
+    const earlyMeeting = new Date("2026-11-28T06:00:00Z");
+    const week12 = new Date("2026-12-01T04:45:00Z");
+    expect(openDefaultCutoff(week12, [earlyMeeting]).toISOString()).toBe("2027-01-02T06:00:00.000Z");
+  });
+});
+
+describe("meetingMonthCutoff", () => {
+  it("maps an early meeting to its month's default cutoff", () => {
+    expect(meetingMonthCutoff(new Date("2026-11-28T06:00:00Z")).toISOString()).toBe("2026-12-05T06:00:00.000Z");
+  });
+
+  it("keeps a default cutoff as is", () => {
+    expect(meetingMonthCutoff(defaultCutoff(2026, 12)).toISOString()).toBe("2026-12-05T06:00:00.000Z");
+  });
+});
+
+describe("meetingOptions", () => {
+  it("lists the Saturdays after last month's meeting up to this month's", () => {
+    expect(meetingOptions(defaultCutoff(2026, 12)).map((d) => d.toISOString())).toEqual([
+      "2026-11-14T06:00:00.000Z",
+      "2026-11-21T06:00:00.000Z",
+      "2026-11-28T06:00:00.000Z",
+      "2026-12-05T06:00:00.000Z",
+    ]);
+  });
+
+  it("works across the year", () => {
+    // Dec 5 → Jan 2: Saturdays Dec 12, 19, 26 and Jan 2.
+    expect(meetingOptions(defaultCutoff(2027, 1)).map((d) => d.toISOString())).toEqual([
+      "2026-12-12T06:00:00.000Z",
+      "2026-12-19T06:00:00.000Z",
+      "2026-12-26T06:00:00.000Z",
+      "2027-01-02T06:00:00.000Z",
+    ]);
   });
 });
 

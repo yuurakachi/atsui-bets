@@ -503,7 +503,7 @@ async function f1Points(supabase: Supabase, eventIds: string[], playerIds: strin
 }
 
 /** The pool's first open settlement period after the round finished, created if needed. */
-async function settlementPeriodFor(supabase: Supabase, poolId: string, finishedAt: Date): Promise<string> {
+export async function settlementPeriodFor(supabase: Supabase, poolId: string, finishedAt: Date): Promise<string> {
   const { data: existing } = await supabase
     .from("settlement_periods")
     .select("id")
@@ -515,12 +515,10 @@ async function settlementPeriodFor(supabase: Supabase, poolId: string, finishedA
     .maybeSingle();
   if (existing) return existing.id;
 
-  const { data: settled } = await supabase
-    .from("settlement_periods")
-    .select("cutoff_at")
-    .eq("pool_id", poolId)
-    .not("settled_at", "is", null);
-  const cutoff = openDefaultCutoff(finishedAt, (settled ?? []).map((p) => new Date(p.cutoff_at)));
+  // Every existing period takes its month, including an open one whose meeting was moved
+  // earlier than the round's finish.
+  const { data: taken } = await supabase.from("settlement_periods").select("cutoff_at").eq("pool_id", poolId);
+  const cutoff = openDefaultCutoff(finishedAt, (taken ?? []).map((p) => new Date(p.cutoff_at)));
   const { data: created, error } = await supabase
     .from("settlement_periods")
     .insert({ pool_id: poolId, cutoff_at: cutoff.toISOString() })

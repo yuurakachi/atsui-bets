@@ -169,7 +169,13 @@ are paid out, and the rest is kept for the pool's jackpot.
   - **Won**: weekly prizes and perfect-round bonuses won in the period
   - **Net**: won − owes (positive = collects, negative = pays)
 - The pool's sub-admin (or the admin) marks the period as settled; the action is
-  recorded in the audit log.
+  recorded in the audit log. When closing it they confirm the **meeting date**: any
+  Saturday after last month's default meeting, up to this month's. If the family met
+  early, the cutoff becomes 00:00 of that Saturday and the period's rounds that finished
+  after it move to the next period. The meeting is the same for the whole family, so
+  once one pool has closed the month with a date, the other pools are offered that date.
+- A month whose meeting was held early is skipped: a round that finishes between the
+  early meeting and the month's default cutoff goes to the next month's meeting.
 - A settled round is final: its result can no longer be corrected or re-scored.
 
 ## 7. Roles

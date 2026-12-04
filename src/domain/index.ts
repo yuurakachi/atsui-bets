@@ -10,4 +10,4 @@ export * from "./kickoffs";
 export * from "./f1";
 export * from "./stats";
 export * from "./notifications";
-export { TIME_ZONE } from "./time";
+export { TIME_ZONE, localDateOf } from "./time";

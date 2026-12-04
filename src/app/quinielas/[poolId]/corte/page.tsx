@@ -3,19 +3,34 @@ import { TIME_ZONE } from "@/domain";
 import { canManagePool, requirePlayer } from "@/lib/dal";
 import { formatMoney } from "@/lib/format";
 import { getPoolOverview } from "@/lib/pools";
-import { getOpenPeriod } from "@/lib/settlement";
+import { getOpenPeriod, meetingKey } from "@/lib/settlement";
+import { MeetingPicker } from "./meeting-picker";
 import { SettleButton } from "./settle-button";
 
 const dateFormat = new Intl.DateTimeFormat("es-MX", { timeZone: TIME_ZONE, day: "numeric", month: "long" });
+const saturdayFormat = new Intl.DateTimeFormat("es-MX", {
+  timeZone: TIME_ZONE,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
 
-export default async function SettlementPage({ params }: PageProps<"/quinielas/[poolId]/corte">) {
+export default async function SettlementPage({ params, searchParams }: PageProps<"/quinielas/[poolId]/corte">) {
   const { poolId } = await params;
+  const { reunion } = await searchParams;
   const player = await requirePlayer();
   const [pool, period, canSettle] = await Promise.all([
     getPoolOverview(poolId),
-    getOpenPeriod(poolId),
+    getOpenPeriod(poolId, typeof reunion === "string" ? reunion : undefined),
     canManagePool(poolId),
   ]);
+  const confirmed = period?.confirmed;
+  const confirmedNote =
+    confirmed && `${confirmed.settledBy} cerró ${confirmed.poolName} con la reunión del ${saturdayFormat.format(confirmed.cutoffAt)}.`;
+  const differsFromConfirmed = confirmed && period && confirmed.cutoffAt.getTime() !== period.meetingAt.getTime();
+  // Rendered per request, so the current time is what the person closing it sees.
+  // eslint-disable-next-line react-hooks/purity
+  const beforeMeeting = period && Date.now() < period.meetingAt.getTime();
 
   return (
     <main data-sport={pool.sport} className="mx-auto w-full max-w-xl flex-1 px-4 py-6">
@@ -24,16 +39,30 @@ export default async function SettlementPage({ params }: PageProps<"/quinielas/[
       </Link>
       <h1 className="mt-2 text-2xl font-bold">Corte del mes</h1>
 
-      {!period || period.rounds.length === 0 ? (
+      {!period || period.rounds.length + period.movedRounds.length === 0 ? (
         <p className="mt-6 rounded-xl border border-dashed border-border px-4 py-6 text-center text-muted">
           No hay jornadas pendientes de cobrar.
         </p>
       ) : (
         <>
           <p className="mt-1 text-muted">
-            Reunión del fin de semana del {dateFormat.format(period.cutoffAt)} ·{" "}
-            {period.rounds.map((r) => r.name).join(", ")}
+            Reunión del fin de semana del {dateFormat.format(period.meetingAt)} ·{" "}
+            {period.rounds.map((r) => r.name).join(", ") || "sin jornadas"}
           </p>
+          {period.movedRounds.length > 0 && (
+            <p className="mt-1 text-sm text-muted">
+              Pasan al siguiente corte (terminaron después de la reunión):{" "}
+              {period.movedRounds.map((r) => r.name).join(", ")}
+            </p>
+          )}
+
+          {canSettle && (
+            <MeetingPicker
+              options={period.meetingOptions.map((o) => ({ key: meetingKey(o), label: saturdayFormat.format(o) }))}
+              current={meetingKey(period.meetingAt)}
+              note={confirmedNote ?? null}
+            />
+          )}
 
           <dl className="mt-6 grid grid-cols-3 gap-2 text-center">
             <Stat label="Se cobra" value={formatMoney(period.collectedCents)} />
@@ -95,7 +124,19 @@ export default async function SettlementPage({ params }: PageProps<"/quinielas/[
 
           {canSettle && (
             <div className="mt-8">
-              <SettleButton poolId={pool.id} periodId={period.id} />
+              <SettleButton
+                poolId={pool.id}
+                periodId={period.id}
+                meeting={meetingKey(period.meetingAt)}
+                meetingLabel={saturdayFormat.format(period.meetingAt)}
+                warning={
+                  differsFromConfirmed
+                    ? `Ojo: ${confirmedNote}`
+                    : beforeMeeting
+                      ? "Hoy es antes de esa fecha. Si la reunión ya fue, elige su sábado en «Fecha de la reunión»."
+                      : null
+                }
+              />
             </div>
           )}
         </>
