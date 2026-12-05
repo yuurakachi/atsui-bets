@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TIME_ZONE, type MatchOutcome, type MatchResult, type Sport } from "@/domain";
-import { fetchMatches, type EspnMatch } from "@/lib/espn";
+import type { EspnMatch } from "@/lib/espn";
 import { liveOutcome } from "@/lib/live";
 import { kickoffSlots } from "@/lib/slots";
 import { teamBadge } from "@/lib/teams";
@@ -65,7 +65,11 @@ export function LivePicksGrid({ sport, events, players, picks, currentPlayerId }
     const tick = async () => {
       clearTimeout(timer);
       try {
-        const found = await fetchMatches(sport, dates[0], nextDay(dates.at(-1)!));
+        // Through our server: some networks are blocked by ESPN's CDN.
+        const query = new URLSearchParams({ sport, from: dates[0], to: nextDay(dates.at(-1)!) });
+        const response = await fetch(`/api/live?${query}`);
+        if (!response.ok) throw new Error(`/api/live respondió ${response.status}.`);
+        const found = (await response.json()) as EspnMatch[];
         matches = new Map(found.map((m) => [m.externalId, m]));
         if (!stopped) setLive(matches);
       } catch {
